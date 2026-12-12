@@ -14,10 +14,18 @@ Navigation: the bottom bar covers dashboard, Git, Gemini CLI, Vertex, Claude, Ol
 
 ## Quick start
 
-1. Install [Android Studio](https://developer.android.com/studio) with **JDK 17+** and the **Android SDK** (the app targets API 36; install the matching platform in SDK Manager).
+1. Install [Android Studio](https://developer.android.com/studio) with **JDK 17+** and the **Android SDK** (the app targets API 36; install the matching platform in SDK Manager). Running the unit tests needs **JDK 21**: Robolectric runs them against SDK 36, and CI uses Java 21 for every job.
 2. Open this repository as a Gradle project (`settings.gradle.kts` and the `app/` module).
 3. Copy `.env.example` to `.env` and set `GEMINI_API_KEY` if you want the key packaged into the APK at build time. Leave the variable commented in `.env.example` (or omit it from `.env`) if you prefer to enter Gemini credentials only in the in-app settings screen.
-4. Debug builds sign with `debug.keystore` at the repository root (see `app/build.gradle.kts`). That file is gitignored. Android Studio usually creates it on first debug build; from a shell you can generate one with `keytool` before building.
+4. Debug builds sign with `debug.keystore` at the repository root (see `app/build.gradle.kts`). That file is gitignored. Android Studio usually creates it on first debug build. From a shell, generate one the same way CI does before building:
+
+   ```bash
+   keytool -genkeypair -v -keystore debug.keystore -storepass android \
+     -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 \
+     -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+   ```
+
+   (`android` is the standard public Android debug-keystore password, not a secret.)
 5. Build a debug APK:
    - **Android Studio:** *Build → Build Bundle(s) / APK(s) → Build APK(s)*, or
    - **Command line:** this repo does **not** commit a Gradle wrapper (`gradlew`). Install **Gradle 9.3.1+** (required by Android Gradle Plugin 9.1.x in `gradle/libs.versions.toml`), then from the repo root:
@@ -83,9 +91,9 @@ Architecture is MVVM: `DevGateViewModel` + `DevGateRepository`. `ProviderRouter`
 
 ## Contributing and testing
 
-**DevGate CI/CD** (`.github/workflows/ci-cd.yml`) on pushes and pull requests to `main` runs lint, unit tests (`testDebugUnitTest`), a debug APK build, a Trivy filesystem scan, and a license file check. Those jobs invoke `./gradlew`; the wrapper is not committed on `main`, so CI may not match a local `gradle` workflow until the wrapper is added or workflows are updated.
+**DevGate CI/CD** (`.github/workflows/ci-cd.yml`) on pushes and pull requests to `main` runs lint, unit tests (`testDebugUnitTest`), a debug APK build, a Trivy filesystem scan, and a license file check. Since PR #1 it installs Gradle 9.3.1 with `gradle/actions/setup-gradle` and calls system `gradle` (no wrapper), runs on Java 21, and generates `debug.keystore` before the debug build, so CI now matches the local commands below.
 
-A separate **App Pipeline** workflow (`.github/workflows/pipeline.yml`) calls reusable workflows in the private `Autonomous-Agentic-Workflows/central-actions` repository. That caller often fails on this **public** repo because GitHub does not allow public repositories to reuse workflows from a private repo.
+The old **App Pipeline** caller (`.github/workflows/pipeline.yml`), which tried to reuse workflows from the private `central-actions` repo, was removed in PR #7. The remaining workflows are `ci-cd.yml`, `copilot-setup-steps.yml`, and `monthly-release.yml`.
 
 With a system Gradle install (same as the quick start), typical local checks:
 
